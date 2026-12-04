@@ -259,3 +259,23 @@ body {
   font-size: 14px;
 }
 .fc-input button:disabled { background: #aab8c6; cursor: not-allowed; }
+
+/* 流式与多轮相关 */
+.fc-mode { font-size: 12px; color: var(--ink-2); display: flex; align-items: center; gap: 4px; }
+.fc-bubble.streaming { border-color: var(--accent); }
+.caret { color: var(--accent); animation: blink 1s steps(2, start) infinite; }
+@keyframes blink { to { visibility: hidden; } }
+.fc-note {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: #8a5a1f;
+  background: #fdf6ec;
+  border: 1px dashed #d9b48a;
+  border-radius: 6px;
+}
+.fc-input button.stop { background: #8a2f2f; }
+.fc-foot { padding: 0 16px 10px; font-size: 12px; color: var(--ink-2); text-align: right; }
