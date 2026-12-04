@@ -1,38 +1,36 @@
 == 1. 供应商切换（加分题 D）==
-POST /api/config/provider {provider:'custom'} -> 200  {"provider": "custom", "model": "qwen2.5-0.5b-instruct", "enabled": true, "base_url": "http://127.0.0.1:8080/v1", "last_error": null, "last_latency_ms": null, "last_ttft_ms": null}
+POST /api/config/provider {provider:'custom'} -> 200  {"provider": "custom", "model": "qwen2.5-1.5b-instruct", "enabled": true, "base_url": "http://127.0.0.1:8080/v1", "last_error": null, "last_latency_ms": null, "last_ttft_ms": null}
 POST /api/config/provider {provider:''} -> 200  {"provider": null, "model": null, "enabled": false, "base_url": null, "last_error": null, "last_latency_ms": null, "last_ttft_ms": null}
-GET  /api/llm/status -> 200  {"provider": "custom", "model": "qwen2.5-0.5b-instruct", "enabled": true, "base_url": "http://127.0.0.1:8080/v1", "last_error": null, "last_latency_ms": null, "last_ttft_ms": null}
+GET  /api/llm/status -> 200  {"provider": "custom", "model": "qwen2.5-1.5b-instruct", "enabled": true, "base_url": "http://127.0.0.1:8080/v1", "last_error": null, "last_latency_ms": null, "last_ttft_ms": null}
 
 == 2. 表 1-2 接口行为核对 ==
-[正常消息] POST /api/chat -> 200  2.1s  {"reply": "梯度下降是一种优化算法，用于最小化损失函数。", "source": "llm", "model": "qwen2.5-0.5b-instruct", "history_used": 0, "truncated": false, "temperature": 0.2, "latency_ms": 2048.9, "ttft_ms": 261.2}
+[正常消息] POST /api/chat -> 200  9.8s  {"reply": "梯度下降是一种优化算法，用于最小化函数值，通过沿着函数的负梯度方向移动来减少误差。", "source": "llm", "model": "qwen2.5-1.5b-instruct", "history_used": 0, "truncated": false, "temperature": 0.2, "latency_ms": 9838.5, "ttft_ms": 1113.3}
 [空消息]   POST /api/chat -> 400  {"detail": "消息不能为空"}
 [缺字段]   POST /api/chat -> 400  {"detail": "消息不能为空"}
 [无模型]   POST /api/chat -> 200  source=rule  reply=把“偏差随迭代次数的变化”画成一张表：若每一步都在变小，就是收敛；若来回震荡，先…
 
 == 3. 加分题 A：SSE 流式 ==
 POST /api/chat/stream -> 200 text/event-stream; charset=utf-8
-  meta 帧: {"type": "meta", "history_used": 0, "truncated": false, "provider": "custom", "model": "qwen2.5-0.5b-instruct"}
-  delta 帧 91 个，首字 324 ms，整段 14.93 s，拼出 167 字
-  done 帧: {"type": "done", "source": "llm", "model": "qwen2.5-0.5b-instruct", "ttft_ms": 320.7, "latency_ms": 14923.1, "aborted": false}
-  非流式接口整段耗时约 14.9 s，流式把首字等待压到 324 ms
+  meta 帧: {"type": "meta", "history_used": 0, "truncated": false, "provider": "custom", "model": "qwen2.5-1.5b-instruct"}
+  delta 帧 53 个，首字 1142 ms，整段 21.98 s，拼出 94 字
+  done 帧: {"type": "done", "source": "llm", "model": "qwen2.5-1.5b-instruct", "ttft_ms": 1138.9, "latency_ms": 21975.4, "aborted": false}
+  非流式接口整段耗时约 22.0 s，流式把首字等待压到 1142 ms
 
 == 4. 加分题 B：多轮上下文 ==
 Q: 什么是收敛？
-   history_used=0  truncated=False  len=79  -> 收敛是指事物发展到一定阶段，达到稳定状态或达到预期目标的过程。比如，一个人在工作一段时间后，可能因为…
+   history_used=0  truncated=False  len=248  -> 收敛是指在数学中，序列或函数在其定义域内趋向于某个特定值或极限的过程。关键条件是序列或函数必须有界，…
 Q: 用动画里的一个具体场景说明它。
-   history_used=2  truncated=False  len=176  -> 好的，这里有一个简单的例子：
-
-在一个充满活力的公园里，一群孩子正在追逐蝴蝶。突然，一只蝴蝶飞过，孩…
+   history_used=2  truncated=False  len=214  -> 在动画中，我们可以看到一个场景，比如一个球从高处落下，然后反弹到接近地面的高度。在这个过程中，球的速…
 Q: 这个例子里的关键量是什么？
-   history_used=4  truncated=False  len=53  -> 在这个例子中，关键量是“蝴蝶数量”。这个数量的变化代表了孩子们寻找新事物的过程，从兴奋到失望再到重新…
+   history_used=4  truncated=False  len=156  -> 在动画场景中，关键量是球的速度 \(v(t)\) 随时间 \(t\) 的变化。这个速度是一个函数，随…
 
   截断测试：一次性提交 10 条历史
-   history_used=6  truncated=True  source=llm  len=21
+   history_used=6  truncated=True  source=llm  len=17
 
 == 5. 观测指标（加分题 C）==
-GET  /api/metrics -> 200  {"calls": 26, "llm_ok": 25, "rule_fallback": 1, "last_latency_ms": 1840.0, "last_source": "llm", "stream_calls": 15, "aborted": 0, "provider": "custom", "model": "qwen2.5-0.5b-instruct"}
+GET  /api/metrics -> 200  {"calls": 10, "llm_ok": 8, "rule_fallback": 2, "last_latency_ms": 4653.2, "last_source": "llm", "stream_calls": 1, "aborted": 0, "provider": "custom", "model": "qwen2.5-1.5b-instruct"}
 
 == 6. 网关不可用时的降级（不抛 500）==
 [openai 无 Key] POST /api/chat -> 200  source=rule
 GET  /api/llm/status -> {"provider": "openai", "model": "gpt-4o-mini", "enabled": false, "base_url": "https://api.openai.com/v1", "last_error": "gateway disabled: missing provider/base_url/model/api_key", "last_latency_ms": null, "last_ttft_ms": null}
-恢复 custom -> {"provider": "custom", "model": "qwen2.5-0.5b-instruct", "enabled": true, "base_url": "http://127.0.0.1:8080/v1", "last_error": null, "last_latency_ms": null, "last_ttft_ms": null}
+恢复 custom -> {"provider": "custom", "model": "qwen2.5-1.5b-instruct", "enabled": true, "base_url": "http://127.0.0.1:8080/v1", "last_error": null, "last_latency_ms": null, "last_ttft_ms": null}
