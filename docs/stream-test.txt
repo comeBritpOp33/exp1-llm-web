@@ -1,0 +1,24 @@
+﻿== 1. 本地模型的 SSE 输出（原始增量）==
+  收到 33 个增量块，首块 376 ms，总耗时 4.64 s
+
+== 2. /api/chat/stream（应用层 SSE）==
+  HTTP 200 text/event-stream; charset=utf-8
+  meta: {"type": "meta", "history_used": 0, "truncated": false, "provider": "custom", "model": "qwen2.5-0.5b-instruct"}
+  delta 事件 56 个，首字 354 ms，整段 9.15 s
+  done: {"type": "done", "source": "llm", "model": "qwen2.5-0.5b-instruct", "ttft_ms": 326.1, "latency_ms": 9125.3, "aborted": false}
+  拼出的文本（99 字）：收敛是指一个序列的项逐渐趋近于某个值或趋向于无穷大，或者在某些情况下，收敛意味着一个函数的值在某一点达到最大或最小。比如，当你沿着一条直线跑，你的速度会逐渐变慢
+
+== 3. 多轮上下文（B）==
+  Q: 什么是收敛？
+     -> 收敛是指事物发展到一定阶段，达到稳定状态或平衡状态。比如，一个人的身高在青少年时期会逐渐变高，成年后会趋于稳定；一个人的体重在青少年时期会逐…  (history_used=0, truncated=False, 7.4s)
+  Q: 用一个动画里的例子说明它。
+     -> 好的，这里有一个简单的例子：
+
+想象一下，你正在看一部动画片，动画片中的角色们在不断奔跑。当他们跑得很快时，他们的速度会越来越快，但当他们停…  (history_used=2, truncated=False, 17.5s)
+  Q: 那过拟合和它有什么区别？
+     -> 过拟合和欠拟合是机器学习中常见的两个问题，它们的区别在于模型对数据的拟合程度。
+
+1. **过拟合**：这是指模型在训练数据上表现得很好，但…  (history_used=4, truncated=False, 33.2s)
+
+  截断行为：塞 10 条历史（超过 6 条上限）
+     history_used=6  truncated=True  source=llm  长度=21
