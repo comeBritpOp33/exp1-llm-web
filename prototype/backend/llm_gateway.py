@@ -126,8 +126,12 @@ class LLMGateway:
         temperature: float = 0.7,
         max_tokens: int = 600,
         timeout: Optional[float] = None,
+        stop_event=None,
     ) -> Iterator[str]:
-        """逐段产出增量文本；上游异常时把原因写进 last_error 并结束生成器。"""
+        """逐段产出增量文本；上游异常时把原因写进 last_error 并结束生成器。
+
+        stop_event 被置位时立刻停止读取并关闭上游连接，避免客户端走后还在空转。
+        """
         if not self._guard():
             return
         url, payload, headers = self._prepare(messages, temperature, max_tokens)
@@ -143,6 +147,9 @@ class LLMGateway:
                         return
                     resp.raise_for_status()
                     for line in resp.iter_lines():
+                        if stop_event is not None and stop_event.is_set():
+                            self.last_error = "aborted by client"
+                            break
                         if not line:
                             continue
                         if line.startswith("data: "):
