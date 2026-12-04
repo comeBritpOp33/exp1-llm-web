@@ -1,0 +1,13 @@
+== 中断前 metrics ==
+   {"calls": 16, "llm_ok": 13, "rule_fallback": 3, "last_latency_ms": 2943.7, "last_source": "llm", "stream_calls": 2, "aborted": 0, "provider": "custom", "model": "qwen2.5-1.5b-instruct"}
+
+== 发起流式请求，2 秒后客户端断开 ==
+  客户端收到 4 帧后断开，用时 2.09 s
+
+== 断开后 1.5 秒再查 metrics ==
+   {"calls": 17, "llm_ok": 14, "rule_fallback": 3, "last_latency_ms": 2436.4, "last_source": "llm", "stream_calls": 3, "aborted": 1, "provider": "custom", "model": "qwen2.5-1.5b-instruct"}
+
+  aborted 计数：0 -> 1
+
+== 对照：不中断跑完一次，确认链路仍正常 ==
+  收到 252 帧，用时 160.67 s，aborted 仍为 1
