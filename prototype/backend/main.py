@@ -7,12 +7,14 @@
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import os
+import threading
 import time
 from typing import List, Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -94,18 +96,45 @@ def chat(req: ChatReq):
 
 # ---------------------------------------------------------------- 加分题 A：流式问答
 @app.post("/api/chat/stream")
-def chat_stream(req: ChatReq):
+async def chat_stream(req: ChatReq, request: Request):
     msg = (req.message or "").strip()
     if not msg:
         raise HTTPException(status_code=400, detail="消息不能为空")
 
     temperature = min(max(req.temperature, 0.0), 2.0)
+    stop_event = threading.Event()
+    queue: asyncio.Queue = asyncio.Queue()
+    loop = asyncio.get_running_loop()
 
-    def sse():
-        for event in orchestrator.stream_answer(
-                msg, learner_id=req.learner_id,
-                temperature=temperature, history=req.history):
-            yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+    def worker():
+        """在子线程里跑同步生成器，避免阻塞事件循环。"""
+        try:
+            for event in orchestrator.stream_answer(
+                    msg, learner_id=req.learner_id, temperature=temperature,
+                    history=req.history, stop_event=stop_event):
+                if stop_event.is_set():
+                    break
+                loop.call_soon_threadsafe(queue.put_nowait, event)
+        finally:
+            loop.call_soon_threadsafe(queue.put_nowait, None)
+
+    threading.Thread(target=worker, daemon=True).start()
+
+    async def sse():
+        try:
+            while True:
+                if await request.is_disconnected():
+                    stop_event.set()          # 客户端已走：让子线程停手
+                    break
+                try:
+                    event = await asyncio.wait_for(queue.get(), timeout=0.3)
+                except asyncio.TimeoutError:
+                    continue
+                if event is None:
+                    break
+                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+        finally:
+            stop_event.set()
         yield "data: [DONE]\n\n"
 
     return StreamingResponse(sse(), media_type="text/event-stream",
