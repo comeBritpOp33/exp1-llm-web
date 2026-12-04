@@ -1,17 +1,20 @@
 """main.py -- FastAPI 入口。
 
 原有接口：GET /api/llm/status、POST /api/llm/test、POST /api/learn
-本实验新增：POST /api/chat（自由问答，带降级）
+本实验新增：POST /api/chat（自由问答，带降级与多轮上下文）
+           POST /api/chat/stream（SSE 流式问答）
+           GET  /api/metrics、POST /api/config/provider（加分题 C、D）
 """
 from __future__ import annotations
 
+import json
 import os
 import time
 from typing import List, Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.openapi.docs import get_swagger_ui_html
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -82,11 +85,32 @@ def chat(req: ChatReq):
 
     temperature = min(max(req.temperature, 0.0), 2.0)
     result = orchestrator.answer(msg, learner_id=req.learner_id,
-                                 temperature=temperature)
+                                 temperature=temperature, history=req.history)
     result["temperature"] = temperature
     result["latency_ms"] = orchestrator.llm.last_latency_ms
     result["ttft_ms"] = orchestrator.llm.last_ttft_ms
     return result
+
+
+# ---------------------------------------------------------------- 加分题 A：流式问答
+@app.post("/api/chat/stream")
+def chat_stream(req: ChatReq):
+    msg = (req.message or "").strip()
+    if not msg:
+        raise HTTPException(status_code=400, detail="消息不能为空")
+
+    temperature = min(max(req.temperature, 0.0), 2.0)
+
+    def sse():
+        for event in orchestrator.stream_answer(
+                msg, learner_id=req.learner_id,
+                temperature=temperature, history=req.history):
+            yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+        yield "data: [DONE]\n\n"
+
+    return StreamingResponse(sse(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache",
+                                      "X-Accel-Buffering": "no"})
 
 
 # ---------------------------------------------------------------- 加分题：观测与切换
