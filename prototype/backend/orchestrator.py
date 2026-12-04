@@ -12,7 +12,13 @@ from typing import Dict, Iterator, List, Optional, Tuple
 from llm_gateway import LLMGateway
 from rule_engine import KNOWLEDGE, match_knowledge, rule_reply
 
-SYSTEM_PROMPT = "你是启思学习助手，回答简洁、准确，能用生活例子就用一个。"
+SYSTEM_PROMPT = (
+    "你是启思学习助手，面向数字媒体艺术专业的学生。回答按三步组织："
+    "① 先用一句话给出准确的定义（点明关键条件）；"
+    "② 再给一个生活或动画中的具体例子，例子必须能对应定义里的关键条件；"
+    "③ 全文不超过 150 字，不分点、不写标题。"
+    "不确定的事实不要编造，直接说明不确定。"
+)
 
 MAX_HISTORY = 6          # 加分题 B：只保留最近 6 条消息
 FALLBACK_CHUNK = 6       # 降级时按 6 字一段模拟流式
@@ -81,17 +87,39 @@ class Orchestrator:
     # ------------------------------------------------------------ 流式问答
     def stream_answer(self, message: str, learner_id: str = "u_1001",
                       temperature: float = 0.7,
-                      history: Optional[List[dict]] = None) -> Iterator[dict]:
-        """产出 {type: meta|delta|done} 事件，供 SSE 端点直接转发。"""
+                      history: Optional[List[dict]] = None,
+                      stop_event=None) -> Iterator[dict]:
+        """产出 {type: meta|delta|done} 事件，供 SSE 端点直接转发。
+
+        stop_event 由端点持有：客户端断开时置位，这里停止生成并回报 aborted。
+        """
         msgs, used, truncated = self.build_messages(message, history)
         self.metrics["stream_calls"] += 1
         yield {"type": "meta", "history_used": used, "truncated": truncated,
                "provider": self.llm.provider or None, "model": self.llm.model or None}
 
         produced = False
-        for piece in self.llm.chat_stream(msgs, temperature=temperature, max_tokens=400):
+        aborted = False
+        for piece in self.llm.chat_stream(msgs, temperature=temperature,
+                                          max_tokens=400, stop_event=stop_event):
+            if stop_event is not None and stop_event.is_set():
+                aborted = True
+                break
             produced = True
             yield {"type": "delta", "text": piece}
+
+        # 上游是因为 stop_event 才结束的，同样算中断
+        if not aborted and stop_event is not None and stop_event.is_set():
+            aborted = True
+
+        if aborted:
+            self.metrics["aborted"] += 1
+            self._record("llm", self.llm.last_latency_ms)
+            yield {"type": "done", "source": "llm", "model": self.llm.model,
+                   "ttft_ms": self.llm.last_ttft_ms,
+                   "latency_ms": self.llm.last_latency_ms, "aborted": True,
+                   "reason": "client disconnected"}
+            return
 
         if produced:
             self._record("llm", self.llm.last_latency_ms)
