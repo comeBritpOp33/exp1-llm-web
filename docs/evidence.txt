@@ -1,0 +1,22 @@
+== 1. 供应商切换（加分题 D）==
+POST /api/config/provider {provider:custom} -> 200  6.7 ms  {"provider": "custom", "model": "qwen2.5-0.5b-instruct", "enabled": true, "base_url": "http://127.0.0.1:8080/v1", "last_error": null, "last_latency_ms": null, "last_ttft_ms": null}
+GET  /api/llm/status -> 200  1.7 ms  {"provider": "custom", "model": "qwen2.5-0.5b-instruct", "enabled": true, "base_url": "http://127.0.0.1:8080/v1", "last_error": null, "last_latency_ms": null, "last_ttft_ms": null}
+POST /api/config/provider {provider:''} -> 200  1.5 ms  {"provider": null, "model": null, "enabled": false, "base_url": null, "last_error": null, "last_latency_ms": null, "last_ttft_ms": null}
+GET  /api/llm/status -> 200  1.4 ms  {"provider": null, "model": null, "enabled": false, "base_url": null, "last_error": null, "last_latency_ms": null, "last_ttft_ms": null}
+
+== 2. 表 1-2 接口行为核对 ==
+[无 Key 模式] POST /api/chat -> 200  2.5 ms  {"reply": "把“偏差随迭代次数的变化”画成一张表：若每一步都在变小，就是收敛；若来回震荡，先减半步长再看。动画里可以把目标位置当作不动点，每帧用上一次的位置去逼近它。（离线规则模式：未配置大模型，以上由规则库给出）", "source": "rule", "model": "rule-engine", "temperature": 0.7, "latency_ms": null, "ttft_ms": null}
+[空消息]      POST /api/chat -> 400  1.8 ms  {"detail": "消息不能为空"}
+[缺 message]  POST /api/chat -> 400  2.6 ms  {"detail": "消息不能为空"}
+[有模型]      POST /api/chat -> 200  1981.9 ms  {"reply": "梯度下降是一种优化算法，用于最小化损失函数。", "source": "llm", "model": "qwen2.5-0.5b-instruct", "temperature": 0.2, "latency_ms": 1979.8, "ttft_ms": 363.6}
+[连通性]      POST /api/llm/test -> 200  353.9 ms  {"ok": true, "reply": "正常", "latency_ms": 351.2, "model": "qwen2.5-0.5b-instruct"}
+[导师对话]    POST /api/learn -> 200  30130.7 ms  {"reply": "在动画中，梯度下降是一种优化算法，用于最小化损失函数。这个过程类似于在现实世界中进行学习和调整。具体步骤如下：\n\n1. **初始化**：选择一个初始点作为起点。\n2. **计算梯度**：对于每个参数，计算其对损失函数的梯度。\n3. **更新参数**：根据梯度的方向和大小，更新参数的值。\n4. **重复**：重复上述步骤，直到损失函数不再显著变化。\n\n在动画中，你可以通过以下方式实现梯度下降：\n\n1. **使用动画技术**：在动画中，可以使用动画效果来模拟学习的过程。例如，你可以将损失函数的值逐渐降低，然后通过动画显示这个过程。\n2. **使用渐变效果*
+
+== 3. 观测指标（加分题 C）==
+GET  /api/metrics -> 200  2.4 ms  {"calls": 7, "llm_ok": 5, "rule_fallback": 2, "last_latency_ms": 1979.8, "last_source": "llm", "provider": "custom", "model": "qwen2.5-0.5b-instruct"}
+
+== 4. 网关异常时的降级（改错 base_url，不抛 500）==
+POST /api/config/provider {provider:openai} -> 200  {"provider": "openai", "model": "gpt-4o-mini", "enabled": false, "base_url": "https://api.openai.com/v1", "last_error": null, "last_latency_ms": null, "last_ttft_ms": null}
+POST /api/chat（openai 无 Key）-> 200  1.7 ms  {"reply": "把“偏差随迭代次数的变化”画成一张表：若每一步都在变小，就是收敛；若来回震荡，先减半步长再看。动画里可以把目标位置当作不动点，每帧用上一次的位置去逼近它。（离线规则模式：未配置大模型，以上由规则库给出）", "source": "rule", "model": "rule-engine", "temperature": 0.7, "latency_ms": null, "ttft_ms": null}
+GET  /api/llm/status -> 200  {"provider": "openai", "model": "gpt-4o-mini", "enabled": false, "base_url": "https://api.openai.com/v1", "last_error": "gateway disabled: missing provider/base_url/model/api_key", "last_latency_ms": null, "last_ttft_ms": null}
+恢复 custom -> 200  {"provider": "custom", "model": "qwen2.5-0.5b-instruct", "enabled": true, "base_url": "http://127.0.0.1:8080/v1", "last_error": null, "last_latency_ms": null, "last_ttft_ms": null}
